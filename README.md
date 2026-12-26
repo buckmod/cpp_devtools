@@ -29,8 +29,9 @@ application from the BXL cell.
 
 - [IDE queries](bxl/ide.bxl) return a JSON path for the compilation database,
   preparation result or impact report. Pass `--source-only true` to
-  `compdb` to omit scan-generated arguments. Use `sources` for a list
-  of module graph manifests.
+  `compdb` to omit scan-generated arguments. The database can still
+  include standard library module sources. Use `sources` for a list of
+  module graph manifests.
 - [Explain](bxl/explain.bxl) reports compiler settings and runtime selection
   from `rules_cpp_toolchain`. The optional `--audit true` materializes
   the linked output and returns its path.

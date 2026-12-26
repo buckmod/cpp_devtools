@@ -13,7 +13,7 @@ def _explain(ctx):
         if str(node.label.raw_target()) == "toolchains//:cxx" and _axes(node) == axes
     ]
     if len(tools) != 1 or tools[0].get_attr("runtime_info") == None:
-        fail("Expected a C++ target configured with the Tine toolchain")
+        fail("Expected a C++ target configured with rules_cpp_toolchain")
     ctx.analysis(tools[0])
     info = tools[0].get_attr("runtime_info")
     result = {

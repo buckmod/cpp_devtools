@@ -9,7 +9,7 @@ def _lint(actions, settings, command, output):
     actions.run(
         cmd_args(settings.driver, "lint", settings.tidy, output,
                  settings.tag.tag_artifacts(depfile.as_output()), settings.processor, "--", command),
-        env = {"TINE_CLANG_CONFIG": settings.config},
+        env = {"CPP_DEVTOOLS_CLANG_CONFIG": settings.config},
         category = "cpp_tidy",
         identifier = settings.identifier,
         dep_files = {"headers": settings.tag},
@@ -50,7 +50,7 @@ def _check(ctx):
             report = ctx.actions.declare_output("fmt/{}.json".format(key), has_content_based_path = True)
             ctx.actions.run(
                 cmd_args(driver, "fmt", formatter, src, report.as_output()),
-                env = {"TINE_CLANG_CONFIG": ctx.attrs.config},
+                env = {"CPP_DEVTOOLS_CLANG_CONFIG": ctx.attrs.config},
                 category = "cpp_fmt",
                 identifier = key[:12] + " " + src.short_path,
                 local_only = True,
