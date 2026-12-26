@@ -1,0 +1,49 @@
+# cpp_devtools
+
+The [BXL cell](bxl/) queries configured Buck2 C++ targets. It reads
+Prelude compilation commands and the module graph from `rules_cppm`.
+Checks use the configured compiler tools and the workspace's Python
+bootstrap toolchain.
+
+## Enable the tools
+
+Add `dev_deps = {"cpp_devtools": "1"}` to the root Buckmod `module()`
+declaration and regenerate the lock. Only the development workspace
+imports the cell. The registry record shares `rules_cppm` with the project
+and grants access to `prelude` and `toolchains`.
+
+The commands below use the `examples/cpp` workspace in `buckmod-registry`.
+Use a fully qualified label such as `root//app:app` to address the
+application from the BXL cell.
+
+```sh
+./buck2 bxl cpp_devtools//ide.bxl:compdb -- --target root//app:app
+./buck2 bxl cpp_devtools//ide.bxl:prepare -- --target root//app:app --file main.cc
+./buck2 bxl cpp_devtools//ide.bxl:impact -- --target root//app:app
+./buck2 bxl cpp_devtools//explain.bxl:explain -m release -- --target root//app:app
+./buck2 bxl cpp_devtools//syntax.bxl:check -- --target root//app:app --deps true
+./buck2 bxl cpp_devtools//check.bxl:all -- --target root//app:app --deps true
+```
+
+## Read the results
+
+- [IDE queries](bxl/ide.bxl) return a JSON path for the compilation database,
+  preparation result or impact report. Pass `--source-only true` to
+  `compdb` to omit scan-generated arguments. Use `sources` for a list
+  of module graph manifests.
+- [Explain](bxl/explain.bxl) reports compiler settings and runtime selection
+  from `rules_cpp_toolchain`. The optional `--audit true` materializes
+  the linked output and returns its path.
+- [Syntax checking](bxl/syntax.bxl) builds the native Clang `[check]`
+  subtargets. An empty JSON array means all selected targets passed.
+- [Source checks](bxl/check.bxl) return a map from target labels to
+  report paths. Read each report's `data.status` and `data.message`.
+  BXL can finish successfully when a report contains findings. The
+  `fmt` and `lint` entry points run individual checks. Lint requires Clang.
+  When changing Clang configuration files directly, pass a new `--refresh`
+  value to invalidate cached results.
+
+To test a working tree, copy [bxl/](bxl/) into the consumer at
+`local/devtools`, set `local_paths = {"cpp_devtools": "local/devtools"}`
+in `module()` and regenerate the lock. Publish the contents of `bxl/`
+as the cell root.
