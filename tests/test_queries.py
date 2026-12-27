@@ -233,3 +233,20 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
         self.assertTrue(
             any(f["file"] == "network/net.cppm" and f["line"] == 2 for f in findings)
         )
+
+    def test_fix(self):
+        path = self.root / "app/main.cc"
+        (self.root / "app/.clang-tidy").write_text(
+            "Checks: '-*,modernize-use-nullptr'\n"
+        )
+        src = "int   main(){int *ptr = 0;return ptr != nullptr;}\n"
+        path.write_text(src)
+        self.assertIn("nullptr", self.cppdev("fix", "//app:app").stdout)
+        self.assertEqual(path.read_text(), src)
+        self.cppdev("fix", "--apply", "//app:app")
+        self.assertIn("int *ptr = nullptr;", path.read_text())
+        self.check_report("all", True)
+        (self.root / ".clang-format-ignore").write_text("app/main.cc\n")
+        path.write_text(src)
+        self.cppdev("fix", "--kind", "fmt", "--apply", "//app:app")
+        self.assertEqual(path.read_text(), src)

@@ -100,3 +100,23 @@ clangup module checker. It reads declarations and imports from source text.
 Preprocessing can change the active declarations. Conditional imports may
 be unresolved, and inputs outside the module graph can require additional
 context. Buck2 continues to use the compiler scan to plan the build.
+
+## Preview and apply fixes
+
+```sh
+cppdev fix //app:app
+cppdev fix --kind fmt --apply //app:app
+cppdev fix --apply //app:app
+```
+
+The default preview prints Clang's proposed replacements and diffs.
+Choose `fmt`, `lint` or `all` with `--kind`. The combined operation
+applies lint replacements first and queries formatting again against the
+resulting source. The command rechecks the selected targets after writing.
+Remaining findings return a nonzero exit status.
+
+Only the explicit workspace command writes files. Each phase validates
+the selected reports and source digests, combines identical suggestions
+and rejects overlaps before writing. It skips generated artifacts and
+suggestions spanning unselected files. Each file is replaced atomically.
+A concurrent edit can stop a batch after earlier files were updated.
