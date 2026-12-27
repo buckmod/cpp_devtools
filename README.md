@@ -62,3 +62,19 @@ To test a working tree, copy [bxl/](bxl/) into the consumer at
 `local/devtools`, set `local_paths = {"cpp_devtools": "local/devtools"}`
 in `module()` and regenerate the lock. Publish the contents of `bxl/`
 as the cell root.
+
+## Module graph and compatibility tests
+
+Each file returned by `ide.bxl:sources` contains the schema `version` (1),
+`target`, `configuration` and a `graph` keyed by node label. Read the
+`modules` array for all primary names owned by that node. Importers have
+an empty array. The singular `module` field is populated only for a single
+primary. Each node also lists `sources`, direct `deps` and re-exported
+`forward` edges. The query materializes generated sources before returning.
+
+Check out `registry` as `buckmod-registry`, `rules_cppm` and
+`rules_cpp_toolchain` next to this checkout. See
+[the consumer workflow](.github/workflows/consumer.yml) for compatible
+revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
+`python3 -m unittest discover -s tests -v`. The tests copy the example
+and local cells into temporary workspaces and use the example's launcher.

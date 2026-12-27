@@ -20,7 +20,7 @@ def _sources(ctx):
         nodes = {}
         for node in graph.traverse():
             nodes[node.label] = {
-                "module": node.module, "sources": node.sources,
+                "modules": node.modules, "module": node.module, "sources": node.sources,
                 "deps": node.deps, "forward": node.exported_deps,
             }
             ctx.output.ensure_multiple(cmd_args(node.sources.values()))
