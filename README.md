@@ -25,6 +25,18 @@ application from the BXL cell.
 ./buck2 bxl cpp_devtools//check.bxl:all -- --target root//app:app --deps true
 ```
 
+## Enforce checks in CI
+
+```sh
+./buck2 bxl cpp_devtools//check.bxl:ci -m release -- --target root//app:app --deps true
+```
+
+Use a Clang configuration. This entry point builds the selected `[check]`
+subtargets and reads the completed formatting and lint reports, including
+cache hits. A failed compilation, tool error or finding gives the command
+a nonzero exit status. Omit `--deps true` to limit checks to the requested
+targets. Use the individual queries below for JSON output.
+
 ## Read the results
 
 - [IDE queries](bxl/ide.bxl) return a JSON path for the compilation database,

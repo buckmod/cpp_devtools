@@ -119,3 +119,39 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
         )
         self.check_report("all", False)
         self.assertNotIn("cpp_tidy", self.buck("log", "what-ran").stdout)
+
+    def test_ci(self):
+        args = [
+            "bxl",
+            "cpp_devtools//check.bxl:ci",
+            "-m",
+            "release",
+            "--",
+            "--target",
+            "root//app:app",
+            "--deps",
+            "true",
+        ]
+        self.buck(*args)
+        src = self.root / "app/main.cc"
+        clean = src.read_text()
+        for bad, message in [
+            (clean.replace("main()", "main( )"), "needs formatting"),
+            (clean.replace("-7", '"1"'), "square"),
+        ]:
+            src.write_text(bad)
+            for _ in range(2):
+                result = self.buck(*args, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertIn("main.cc", result.stderr)
+        self.assertTrue(self.query("syntax.bxl:check"))
+        src.write_text(clean)
+        (self.root / "app/.clang-tidy").write_text(
+            "Checks: '-*,readability-magic-numbers'\n"
+        )
+        result = self.buck(*args, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("readability-magic-numbers", result.stderr)
+        (self.root / "app/.clang-format").write_text("InvalidSetting: true\n")
+        self.assertNotEqual(self.buck(*args, check=False).returncode, 0)
