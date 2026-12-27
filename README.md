@@ -78,3 +78,25 @@ Check out `registry` as `buckmod-registry`, `rules_cppm` and
 revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
 `python3 -m unittest discover -s tests -v`. The tests copy the example
 and local cells into temporary workspaces and use the example's launcher.
+
+## Check module structure
+
+Build the optional workspace command with `go install ./cmd/cppdev` from
+this repository. Run it in a project root with the matching BXL cell.
+
+```sh
+cppdev modules -m release //app:app
+cppdev modules --strict-names //...
+```
+
+The command requests configured source manifests, reads generated and
+handwritten units, and emits a JSON report. Findings include module
+ownership, hidden imports, implementation partitions imported by interfaces
+and missing re-exports. A finding gives a nonzero exit status. A path
+convention is enforced only with `--strict-names`.
+
+The [source analyzer](internal/cxxmodules/) is adapted from the MIT-licensed
+clangup module checker. It reads declarations and imports from source text.
+Preprocessing can change the active declarations. Conditional imports may
+be unresolved, and inputs outside the module graph can require additional
+context. Buck2 continues to use the compiler scan to plan the build.

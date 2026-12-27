@@ -198,3 +198,38 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
             self.assertIn("math", data("impact")["importers"])
             runtime = self.query("explain.bxl:explain", flags=flags)["runtime"]
             self.assertIn("strategy", runtime)
+
+    def cppdev(self, *args, ok=True):
+        tool = self.root.parent / "cppdev"
+        if not tool.is_file():
+            subprocess.run(
+                ["go", "build", "-o", tool, "./cmd/cppdev"], cwd=REPO, check=True
+            )
+        proc = subprocess.run(
+            [tool, *args], cwd=self.root, text=True, capture_output=True
+        )
+        self.assertEqual(proc.returncode == 0, ok, proc.stdout + proc.stderr)
+        return proc
+
+    def test_structure(self):
+        shutil.copytree(SOURCES / "rules_cppm/tests/network", self.root / "network")
+        self.cppdev("modules", "-m", "release", "//network:client", "//app:app")
+        (self.root / "network/net.cppm").write_text(
+            "export module net;\nimport absent;\n"
+        )
+        (self.root / "math/math.cppm").write_text("export module wrong;\n")
+        result = self.cppdev("modules", "//network:client", "//app:app", ok=False)
+        findings = json.loads(result.stdout)["findings"]
+        self.assertTrue(
+            {
+                "missing-provider",
+                "unexported-interface-partition",
+                "unexpected-module",
+                "missing-interface",
+            }
+            <= {f["code"] for f in findings},
+            findings,
+        )
+        self.assertTrue(
+            any(f["file"] == "network/net.cppm" and f["line"] == 2 for f in findings)
+        )
