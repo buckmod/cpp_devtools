@@ -155,3 +155,46 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
         self.assertIn("readability-magic-numbers", result.stderr)
         (self.root / "app/.clang-format").write_text("InvalidSetting: true\n")
         self.assertNotEqual(self.buck(*args, check=False).returncode, 0)
+
+    def test_manifest(self):
+        shutil.copytree(SOURCES / "rules_cppm/tests/network", self.root / "network")
+        for target, names in [
+            ("root//network:client", ["net", "net.http"]),
+            ("root//app:app", ["math"]),
+        ]:
+            (path,) = self.query("ide.bxl:sources", target=target)
+            graph = json.loads((self.root / path).read_text())["graph"]
+            (importer,) = [node for node in graph.values() if not node["modules"]]
+            self.assertEqual(len(importer["deps"]), 1)
+            provider = graph[importer["deps"][0]]
+            self.assertEqual(provider["modules"], names)
+            self.assertEqual(provider["forward"], [])
+            self.assertNotIn("cpp_compile", self.buck("log", "what-ran").stdout)
+
+    def test_editors(self):
+        (self.root / "app/plain.cc").write_text("int plain() { return 1; }\n")
+        build = self.root / "app/BUCK"
+        build.write_text(
+            build.read_text().replace('"//math:math"', '"//math:math", ":plain"')
+            + '\ncxx_library(name="plain", srcs=["plain.cc"])\n'
+        )
+        for compiler in ("clang", "gcc"):
+            flags = ("-c", "rules_cppm.compiler=" + compiler)
+
+            def data(name, *args):
+                path = self.query("ide.bxl:" + name, *args, flags=flags)["path"]
+                return json.loads((self.root / path).read_text())
+
+            for mode in ("true", "false"):
+                db = data("compdb", "--source-only", mode)
+                self.assertTrue(
+                    {"plain.cc", "main.cc", "math.cppm"}
+                    <= {Path(row["file"]).name for row in db}
+                )
+                if mode == "true":
+                    self.assertNotIn("-fmodule-file=", str(db))
+            (row,) = data("prepare", "--file", "main.cc")
+            self.assertTrue(row["file"].endswith("main.cc"))
+            self.assertIn("math", data("impact")["importers"])
+            runtime = self.query("explain.bxl:explain", flags=flags)["runtime"]
+            self.assertIn("strategy", runtime)
