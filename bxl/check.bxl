@@ -20,7 +20,7 @@ def _targets(ctx):
         files = list(database.info.keys())
         if module:
             files.extend(module.headers)
-        dirs = {paths.dirname(ctx.fs.abs_path_unsafe(src)): True for src in files if src.is_source}
+        dirs = {str(src): paths.dirname(ctx.fs.abs_path_unsafe(src)) for src in files if src.is_source}
         if dirs:
             selected.append((str(label), result, dirs))
     if not selected:
@@ -28,13 +28,36 @@ def _targets(ctx):
     return selected
 
 def _dirs(ctx):
-    ctx.output.print_json(sorted({d: True for _, _, dirs in _targets(ctx) for d in dirs}.keys()))
+    ctx.output.print_json(sorted({d: True for _, _, dirs in _targets(ctx) for d in dirs.values()}.keys()))
+
+def _configs(ctx, dirs, kind, seen):
+    root = ctx.fs.abs_path_unsafe(ctx.root())
+    names = [".clang-format", "_clang-format", ".clang-format-ignore"] if kind == "fmt" else [".clang-tidy"]
+    files = {}
+    for src, directory in dirs.items():
+        inputs = []
+        for _ in range(len(directory.split("/"))):
+            if directory != root and not directory.startswith(root + "/"):
+                break
+            for name in names:
+                path = paths.join(directory, name)
+                if path not in seen:
+                    seen[path] = ctx.fs.source(path) if ctx.fs.exists(path) else None
+                if seen[path] != None:
+                    inputs.append(seen[path])
+            if directory == root:
+                break
+            directory = paths.dirname(directory)
+        if inputs:
+            files[src] = inputs
+    return files
 
 def _reports(ctx, kind):
     tools = ctx.analysis(ctx.configured_targets("//:tools", modifiers = ctx.modifiers)).as_dependency()
     actions = ctx.bxl_actions().actions
     labels = []
     requests = []
+    seen = {}
     configs = [json.decode(arg) for arg in ctx.cli_args.config]
     for label, result, dirs in _targets(ctx):
         labels.append(label)
@@ -42,10 +65,11 @@ def _reports(ctx, kind):
             if kind in [name, "all"]:
                 # Keep unrelated packages and the other tool out of the action key.
                 inputs = [(base, digest) for tool, base, digest in configs if tool == name and any([
-                    base == "/" or d == base or d.startswith(base + "/") for d in dirs
+                    base == "/" or d == base or d.startswith(base + "/") for d in dirs.values()
                 ])]
                 requests.append((source_check, {
                     "kind": name, "target": result.as_dependency(), "tools": tools,
+                    "config_files": _configs(ctx, dirs, name, seen),
                     "config": sha256(json.encode(inputs) + ctx.cli_args.refresh),
                 }))
     results = ctx.resolve(actions, actions.anon_targets(requests).promise)

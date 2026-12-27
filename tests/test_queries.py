@@ -1,0 +1,121 @@
+"""Check the working rule cell in a separate consumer on a persistent daemon."""
+
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+REPO = Path(__file__).resolve().parents[1]
+SOURCES = REPO.parent
+CELLS = """[cells]
+root = .
+prelude = prelude
+toolchains = buck/toolchains
+none = none
+cpp_devtools = local/cpp_devtools
+rules_cppm = local/rules_cppm
+rules_cpp_toolchain = local/rules_cpp_toolchain
+
+[external_cells]
+prelude = bundled
+
+[buck2]
+strict_cell_mappings = true
+
+[cell_mappings]
+root = cpp_devtools,prelude,rules_cppm,rules_cpp_toolchain,toolchains
+toolchains = prelude,root,rules_cpp_toolchain
+cpp_devtools = prelude,rules_cppm,toolchains
+rules_cpp_toolchain = prelude,rules_cppm,toolchains
+rules_cppm = prelude,toolchains
+prelude = toolchains,config=prelude,ovr_config=prelude,fbcode=none,fbcode_macros=none,fbsource=none,buck=none
+"""
+
+
+class Queries(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "consumer"
+        shutil.copytree(
+            SOURCES / "buckmod-registry/examples/cpp",
+            self.root,
+            ignore=shutil.ignore_patterns(
+                "buck-out", ".buckconfig.local", ".buckconfig.d", ".buckmod"
+            ),
+        )
+        for name in ("rules_cppm", "rules_cpp_toolchain"):
+            shutil.copytree(SOURCES / name / "rules", self.root / "local" / name)
+        shutil.copytree(REPO / "bxl", self.root / "local/cpp_devtools")
+        config = self.root / ".buckconfig"
+        config.write_text(
+            CELLS + "\n[build]" + config.read_text().split("[build]", 1)[1]
+        )
+        self.addCleanup(self.buck, "kill", check=False)
+
+    def buck(self, *args, check=True):
+        result = subprocess.run(
+            ["./buck2", *args], cwd=self.root, capture_output=True, text=True
+        )
+        if check:
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result
+
+    def query(self, name, *options, target="root//app:app", flags=()):
+        result = self.buck(
+            "bxl", "cpp_devtools//" + name, *flags, "--", "--target", target, *options
+        )
+        return json.loads(result.stdout)
+
+    def check_report(self, kind, success):
+        (path,) = self.query("check.bxl:" + kind).values()
+        report = json.loads((self.root / path).read_text())
+        self.assertEqual(
+            report["data"]["status"], "success" if success else "failure", report
+        )
+        return report
+
+    def test_discovery(self):
+        fmt = self.root / ".clang-format"
+        style = fmt.read_text()
+        self.check_report("fmt", True)
+        fmt.write_text(style + "AllowShortFunctionsOnASingleLine: None\n")
+        self.check_report("fmt", False)
+        local = self.root / "app/_clang-format"
+        local.write_text(style)
+        self.check_report("fmt", True)
+        local.unlink()
+        self.check_report("fmt", False)
+        ignore = self.root / ".clang-format-ignore"
+        ignore.write_text("app/main.cc\n")
+        self.check_report("fmt", True)
+        ignore.unlink()
+        self.check_report("all", False)
+        fmt.write_text(style)
+        self.check_report("all", True)
+        lint = self.root / "app/.clang-tidy"
+        lint.write_text("Checks: '-*,readability-magic-numbers'\n")
+        self.check_report("lint", False)
+        self.check_report("all", False)
+        lint.unlink()
+        self.check_report("all", True)
+
+    def test_generated_units_and_reuse(self):
+        (self.root / "app/BUCK").write_text("""
+genrule(name="gen", out="generated.cc", cmd="echo 'int   g;' > $OUT")
+cxx_library(name="app", srcs=["plain.cc", ":gen"])
+""")
+        (self.root / "app/plain.cc").write_text("int plain() { return 1; }\n")
+        report = self.check_report("all", True)
+        self.assertEqual(report["files"], ["app/plain.cc"])
+        (self.root / "math/.clang-format").write_text("invalid: true\n")
+        self.check_report("all", True)
+        self.assertNotIn("cpp_fmt", self.buck("log", "what-ran").stdout)
+        (self.root / ".clang-format").write_text(
+            "AllowShortFunctionsOnASingleLine: None\n"
+        )
+        self.check_report("all", False)
+        self.assertNotIn("cpp_tidy", self.buck("log", "what-ran").stdout)

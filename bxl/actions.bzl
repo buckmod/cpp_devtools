@@ -8,7 +8,7 @@ def _lint(actions, settings, command, output):
     depfile = actions.declare_output(settings.base + ".d", has_content_based_path = True)
     actions.run(
         cmd_args(settings.driver, "lint", settings.tidy, output,
-                 settings.tag.tag_artifacts(depfile.as_output()), settings.processor, "--", command),
+                 settings.tag.tag_artifacts(depfile.as_output()), settings.processor, "--", command, hidden = settings.files),
         env = {"CPP_DEVTOOLS_CLANG_CONFIG": settings.config},
         category = "cpp_tidy",
         identifier = settings.identifier,
@@ -49,7 +49,7 @@ def _check(ctx):
             key = sha256(str(src))
             report = ctx.actions.declare_output("fmt/{}.json".format(key), has_content_based_path = True)
             ctx.actions.run(
-                cmd_args(driver, "fmt", formatter, src, report.as_output()),
+                cmd_args(driver, "fmt", formatter, src, report.as_output(), hidden = ctx.attrs.config_files.get(str(src), [])),
                 env = {"CPP_DEVTOOLS_CLANG_CONFIG": ctx.attrs.config},
                 category = "cpp_fmt",
                 identifier = key[:12] + " " + src.short_path,
@@ -73,6 +73,7 @@ def _check(ctx):
             opts = struct(
                 base = prefix, driver = driver, tidy = cmd_args(tools.root, format = "{}/bin/clang-tidy"),
                 config = ctx.attrs.config,
+                files = ctx.attrs.config_files.get(str(entry.src), []),
                 tag = cc.headers_dep_files.tag, processor = tools.dep_processor,
                 identifier = str(target.label.raw_target()) + " " + path,
             )
@@ -102,5 +103,6 @@ source_check = anon_rule(
         "tools": attrs.dep(),
         "kind": attrs.string(),
         "config": attrs.string(),
+        "config_files": attrs.dict(attrs.string(), attrs.list(attrs.source())),
     },
 )
