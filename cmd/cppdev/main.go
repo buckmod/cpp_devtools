@@ -44,13 +44,20 @@ var findings = errors.New("checks failed")
 
 func run(args []string) error {
 	if len(args) < 2 {
-		return errors.New("usage: cppdev <modules|fix> [options] //package:target ...")
+		return errors.New("usage: cppdev <modules|fix|compdb|audit> [options] //package:target ...")
 	}
 	var q query
 	flags := flag.NewFlagSet(args[1], flag.ContinueOnError)
 	flags.Func("m", "Buck2 modifier (repeatable)", func(value string) error { q.flags = append(q.flags, "-m", value); return nil })
 	var execute func() error
 	switch args[1] {
+	case "compdb":
+		replace := flags.Bool("replace", false, "replace an existing compilation database")
+		source := flags.Bool("source-only", false, "omit build-generated module arguments")
+		execute = func() error { return q.compdb(*source, *replace) }
+	case "audit":
+		require := flags.Bool("require-baseline", false, "fail if the selected profile has no locked ABI")
+		execute = func() error { return q.audit(*require) }
 	case "fix":
 		kind := flags.String("kind", "all", "fmt, lint or all")
 		apply := flags.Bool("apply", false, "apply the fixes and check again")
