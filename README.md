@@ -120,3 +120,34 @@ the selected reports and source digests, combines identical suggestions
 and rejects overlaps before writing. It skips generated artifacts and
 suggestions spanning unselected files. Each file is replaced atomically.
 A concurrent edit can stop a batch after earlier files were updated.
+
+## Install an editor database
+
+```sh
+cppdev compdb //app:app
+cppdev compdb --source-only --replace -m release //app:app
+```
+
+Run in the project root. The command materializes and validates the selected
+database before installing a snapshot at `compile_commands.json`. It
+preserves an existing file unless you pass `--replace`. Repeat the command
+after changing target flags or adding sources. Use `--source-only` for editors
+that build their own module files.
+
+## Audit an ELF output
+
+```sh
+cppdev audit //app:app
+cppdev audit --require-baseline -m arm //app:app
+```
+
+The command requests `explain.bxl:explain --audit true`. For a registered
+Buckmod SDK the query follows the selected profile to its locked sysroot
+artifact and checks the target triple. The command passes that triple and
+the pinned `sdk.abi` JSON to `clangup audit` and returns its exit status.
+For an unpinned local toolchain it inspects the ELF file. Use
+`--require-baseline` for a deployment check that rejects missing metadata.
+
+Install a version of clangup providing `audit --abi-file` on PATH. On
+x86-64 glibc Linux, run `CPPDEV_TEST_CLANGUP=1 go test ./...` to exercise
+an accepted ELF file and a deliberate glibc mismatch.

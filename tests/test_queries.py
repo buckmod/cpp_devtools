@@ -250,3 +250,22 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
         path.write_text(src)
         self.cppdev("fix", "--kind", "fmt", "--apply", "//app:app")
         self.assertEqual(path.read_text(), src)
+
+    def test_database(self):
+        path = self.root / "compile_commands.json"
+        path.write_text("mine")
+        self.cppdev("compdb", "//app:app", ok=False)
+        self.assertEqual(path.read_text(), "mine")
+        self.cppdev("compdb", "--replace", "//app:app")
+        self.assertIn("-fmodule-file=", path.read_text())
+        self.cppdev(
+            "compdb", "--replace", "--source-only", "-m", "release", "//app:app"
+        )
+        release = path.read_text()
+        self.assertNotIn("-fmodule-file=", release)
+        self.cppdev("compdb", "--replace", "//app:missing", ok=False)
+        self.assertEqual(path.read_text(), release)
+
+    def test_audit_policy(self):
+        result = self.cppdev("audit", "--require-baseline", "//app:app", ok=False)
+        self.assertIn("no locked sysroot ABI", result.stderr)
