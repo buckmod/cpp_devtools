@@ -3,7 +3,7 @@
 load("@prelude//cxx:comp_db.bzl", "CxxCompilationDbInfo")
 load("@prelude//utils:utils.bzl", "flatten")
 
-def _check(ctx):
+def syntax_failures(ctx):
     targets = ctx.configured_targets(flatten(ctx.cli_args.target), modifiers = ctx.modifiers)
     if ctx.cli_args.deps:
         targets = ctx.cquery().deps(targets, -1, "target_deps()")
@@ -22,7 +22,10 @@ def _check(ctx):
         fail("No C++ translation units for the selected targets")
     results = ctx.build(checks)
     # Buck2 prints the compiler diagnostics while executing the checks.
-    ctx.output.print_json([str(label) for label, result in results.items() if list(result.failures())])
+    return [str(label) for label, result in results.items() if list(result.failures())]
+
+def _check(ctx):
+    ctx.output.print_json(syntax_failures(ctx))
 
 check = bxl_main(
     impl = _check,

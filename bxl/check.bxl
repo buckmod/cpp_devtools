@@ -5,6 +5,7 @@ load("@prelude//utils:utils.bzl", "flatten")
 load("@rules_cppm//:providers.bzl", "ModuleCompilationInfo")
 load(":actions.bzl", "source_check")
 load("@prelude//:paths.bzl", "paths")
+load(":syntax.bxl", "syntax_failures")
 
 def _targets(ctx):
     targets = ctx.configured_targets(flatten(ctx.cli_args.target), modifiers = ctx.modifiers)
@@ -52,7 +53,7 @@ def _configs(ctx, dirs, kind, seen):
             files[src] = inputs
     return files
 
-def _reports(ctx, kind):
+def _reports(ctx, kind, strict = False):
     tools = ctx.analysis(ctx.configured_targets("//:tools", modifiers = ctx.modifiers)).as_dependency()
     actions = ctx.bxl_actions().actions
     labels = []
@@ -86,8 +87,40 @@ def _reports(ctx, kind):
             )
         else:
             report = outputs[i]
-        reports[label] = ctx.output.ensure(report)
-    ctx.output.print_json(reports)
+        reports[label] = report
+    if strict:
+        checked = actions.declare_output("checked")
+        actions.dynamic_output_new(_verify(
+            failed = syntax_failures(ctx),
+            reports = reports,
+            checked = checked.as_output(),
+        ))
+        ctx.output.stream("C++ checks passed", wait_on = [ctx.output.ensure(checked)])
+    else:
+        ctx.output.print_json({label: ctx.output.ensure(report) for label, report in reports.items()})
+
+def _verify_impl(bxl_ctx, failed, reports, checked):
+    errors = ["Syntax check failed for " + label for label in failed]
+    for label, report in reports.items():
+        data = json.decode(report.read_string())["data"]
+        if data["status"] != "success":
+            errors.append(label + "\n" + data["message"])
+    if errors:
+        fail("\n".join(errors))
+    bxl_ctx.bxl_actions().actions.write(checked, "ok\n")
+    return []
+
+_verify = bxl.dynamic_actions(
+    impl = _verify_impl,
+    attrs = {
+        "failed": dynattrs.value(list),
+        "reports": dynattrs.dict(str, dynattrs.artifact_value()),
+        "checked": dynattrs.output(),
+    },
+)
+
+def _ci(ctx):
+    _reports(ctx, "all", strict = True)
 
 def _fmt(ctx):
     _reports(ctx, "fmt")
@@ -110,3 +143,4 @@ dirs = bxl_main(impl = _dirs, cli_args = _args())
 fmt = bxl_main(impl = _fmt, cli_args = _args())
 lint = bxl_main(impl = _lint_targets, cli_args = _args())
 all = bxl_main(impl = _all, cli_args = _args())
+ci = bxl_main(impl = _ci, cli_args = _args())
