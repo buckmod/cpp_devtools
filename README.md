@@ -41,8 +41,10 @@ application from the BXL cell.
   report paths. Read each report's `data.status` and `data.message`.
   BXL can finish successfully when a report contains findings. The
   `fmt` and `lint` entry points run individual checks. Lint requires Clang.
-  When changing Clang configuration files directly, pass a new `--refresh`
-  value to invalidate cached results.
+  Each handwritten file tracks its ancestor `.clang-format`, `_clang-format`,
+  `.clang-format-ignore` or `.clang-tidy` files up to the workspace root.
+  Clang resolves precedence and inheritance. For settings outside the workspace
+  or a changed system tool, use `--refresh` with a new value.
 
 To test a working tree, copy [bxl/](bxl/) into the consumer at
 `local/devtools`, set `local_paths = {"cpp_devtools": "local/devtools"}`
