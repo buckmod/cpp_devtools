@@ -44,13 +44,17 @@ var findings = errors.New("checks failed")
 
 func run(args []string) error {
 	if len(args) < 2 {
-		return errors.New("usage: cppdev modules [options] //package:target ...")
+		return errors.New("usage: cppdev <modules|fix> [options] //package:target ...")
 	}
 	var q query
 	flags := flag.NewFlagSet(args[1], flag.ContinueOnError)
 	flags.Func("m", "Buck2 modifier (repeatable)", func(value string) error { q.flags = append(q.flags, "-m", value); return nil })
 	var execute func() error
 	switch args[1] {
+	case "fix":
+		kind := flags.String("kind", "all", "fmt, lint or all")
+		apply := flags.Bool("apply", false, "apply the fixes and check again")
+		execute = func() error { return q.fix(*kind, *apply) }
 	case "modules":
 		strict := flags.Bool("strict-names", false, "check path-based naming")
 		execute = func() error {
