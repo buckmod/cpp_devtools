@@ -214,6 +214,33 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
             runtime = self.query("explain.bxl:explain", flags=flags)["runtime"]
             self.assertIn("strategy", runtime)
 
+    def test_standard_module_queries(self):
+        (self.root / "app/main.cc").write_text(
+            "import std;\nimport std.compat;\nimport math;\nint main() {return std::abs(square(7)) != 49;}\n"
+        )
+        for compiler, ext in (("clang", ".cppm"), ("gcc", ".cc")):
+            for source_only in ("true", "false"):
+                path = self.query(
+                    "ide.bxl:compdb",
+                    "--source-only",
+                    source_only,
+                    flags=("-c", "rules_cppm.compiler=" + compiler),
+                )["path"]
+                db = json.loads((self.root / path).read_text())
+                names = {Path(row["file"]).name for row in db}
+                self.assertTrue({"std" + ext, "std.compat" + ext} <= names, names)
+                if source_only == "true":
+                    self.assertNotIn("-fmodule-file=", str(db))
+
+            prepared = self.query(
+                "ide.bxl:prepare",
+                "--file",
+                "main.cc",
+                flags=("-c", "rules_cppm.compiler=" + compiler),
+            )
+            (row,) = json.loads((self.root / prepared["path"]).read_text())
+            self.assertTrue(row["file"].endswith("main.cc"))
+
     def cppdev(self, *args, ok=True):
         tool = self.root.parent / "cppdev"
         if not tool.is_file():
