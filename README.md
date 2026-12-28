@@ -7,7 +7,7 @@ bootstrap toolchain.
 
 ## Enable the tools
 
-Add `dev_deps = {"cpp_devtools": "2"}` to the root Buckmod `module()`
+Add `dev_deps = {"cpp_devtools": "0.1.0"}` to the root Buckmod `module()`
 declaration and regenerate the lock. Only the development workspace
 imports the cell. The registry record shares `rules_cppm` with the project
 and grants access to `prelude` and `toolchains`.
