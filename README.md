@@ -107,7 +107,7 @@ an empty array. The singular `module` field is populated only for a single
 primary. Each node also lists `sources`, direct `deps` and re-exported
 `forward` edges. The query materializes generated sources before returning.
 
-Check out `buck2-cpp-starter` at `v0.1.0`, `rules_cppm` and
+Check out `buck2-cpp-starter` at `v0.2.0`, `rules_cppm` and
 `rules_cpp_toolchain` next to this checkout. See
 [the consumer workflow](.github/workflows/consumer.yml) for compatible
 revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
