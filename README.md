@@ -7,27 +7,39 @@ bootstrap toolchain.
 
 ## Enable the tools
 
-Add `dev_deps = {"cpp_devtools": "0.1.0"}` to the root Buckmod `module()`
-declaration and regenerate the lock. Only the development workspace
-imports the cell. The registry record shares `rules_cppm` with the project
-and grants access to `prelude` and `toolchains`.
+The [Git starter](https://github.com/buckmod/registry#create-a-git-workspace)
+pins this package in the root's `dev_deps`. A registry-backed workspace
+can use an exact version. Both select the same `rules_cppm` providers as
+the application. Only the root's lookup table in `[commands]` registers
+commands. See the [starter configuration](https://github.com/buckmod/registry/blob/main/examples/cpp/.buckconfig).
 
-The commands below use the `examples/cpp` workspace in `buckmod-registry`.
-Use a fully qualified label such as `root//app:app` to address the
-application from the BXL cell.
+Run `./buck2 mod resolve` and `./buck2 mod check` after changing
+dependencies. Use `./buck2 cpp --help` to list workspace commands.
+`cpp explain` comes from the selected C++ toolchain. The other commands
+below use `cpp_devtools`. Qualify application labels with `root//` so
+the query resolves them from the correct cell.
 
 ```sh
-./buck2 bxl cpp_devtools//ide.bxl:compdb -- --target root//app:app
-./buck2 bxl cpp_devtools//ide.bxl:prepare -- --target root//app:app --file main.cc
-./buck2 bxl cpp_devtools//ide.bxl:impact -- --target root//app:app
-./buck2 bxl cxx_rules//explain.bxl:explain -m release -- --target root//app:app
-./buck2 bxl cpp_devtools//syntax.bxl:check -- --target root//app:app --deps true
-./buck2 bxl cpp_devtools//check.bxl:all -- --target root//app:app --deps true
+./buck2 cpp compdb --target root//app:app
+./buck2 cpp prepare --target root//app:app --file main.cc
+./buck2 cpp impact --target root//app:app
+./buck2 cpp explain -m release --target root//app:app
+./buck2 cpp syntax --target root//app:app --deps true
+./buck2 cpp check --target root//app:app --deps true
+```
+
+Use `--source-only true` for editors that build their own module files.
+The optional `cppdev` executable has its own command-line syntax. In a
+workspace that exposes the BXL cell directly, the corresponding query is
+
+```sh
+./buck2 bxl cpp_devtools//ide.bxl:compdb -- --target root//app:app --source-only true
 ```
 
 ## Enforce checks in CI
 
 ```sh
+./buck2 mod check -m release
 ./buck2 bxl cpp_devtools//check.bxl:ci -m release -- --target root//app:app --deps true
 ```
 
