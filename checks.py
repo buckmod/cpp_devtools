@@ -5,7 +5,6 @@ import difflib
 import hashlib
 import json
 import os
-import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -126,10 +125,9 @@ def lint(tool, output, depfile, *args):
     write_report(output, [src], findings)
 
 
-def compdb(manifest, resolver, output):
+def compdb(manifest, output):
     data = json.loads(Path(manifest).read_text())
     entries = data["entries"]
-    stdlib = runpy.run_path(resolver)
     drivers = {}
     for group in data["drivers"]:
         key = group["kind"], tuple(group["args"])
@@ -144,23 +142,14 @@ def compdb(manifest, resolver, output):
     for (kind, driver), mappings in drivers.items():
         if kind == "clang" and not data["source_only"] and not mappings:
             continue
-        # The manifest is optional for projects using only their own modules.
         query = subprocess.run(
-            [*driver, stdlib["MANIFEST_QUERY"][kind]],
-            capture_output=True,
+            [*data["resolver"], kind, *driver],
+            stdout=subprocess.PIPE,
             text=True,
-            check=False,
+            check=True,
         )
-        path = Path(query.stdout.strip())
-        if query.returncode or not path.is_file():
-            continue
-        for name in ("std", "std.compat"):
+        for name, args in json.loads(query.stdout).items():
             if mappings and name not in mappings:
-                continue
-            try:
-                args = stdlib["module_args"](path, name, kind)
-            except (KeyError, OSError, ValueError) as error:
-                print(f"Skipping {name} from {path}: {error}", file=sys.stderr)
                 continue
             src = str(Path(args.pop()).resolve())
             if name == "std.compat" and "std" in mappings:

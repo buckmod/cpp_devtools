@@ -26,8 +26,8 @@ prelude = bundled
 strict_cell_mappings = true
 
 [cell_mappings]
-root = cpp_devtools,prelude,rules_cppm,rules_cpp_toolchain,toolchains
-toolchains = prelude,root,rules_cpp_toolchain
+root = cpp_devtools,prelude,rules_cppm,cxx_rules=rules_cpp_toolchain,toolchains
+toolchains = prelude,root,cxx_rules=rules_cpp_toolchain
 cpp_devtools = prelude,rules_cppm,toolchains
 rules_cpp_toolchain = prelude,rules_cppm,toolchains
 rules_cppm = prelude,toolchains
@@ -48,8 +48,22 @@ class Queries(unittest.TestCase):
             ),
         )
         for name in ("rules_cppm", "rules_cpp_toolchain"):
-            shutil.copytree(SOURCES / name / "rules", self.root / "local" / name)
-        shutil.copytree(REPO / "bxl", self.root / "local/cpp_devtools")
+            shutil.copytree(
+                SOURCES / name,
+                self.root / "local" / name,
+                ignore=shutil.ignore_patterns(
+                    ".git",
+                    "buck-out",
+                    "__pycache__",
+                    ".buckconfig.local",
+                    ".ruff_cache",
+                ),
+            )
+        shutil.copytree(
+            REPO,
+            self.root / "local/cpp_devtools",
+            ignore=shutil.ignore_patterns(".git", "buck-out", "__pycache__"),
+        )
         config = self.root / ".buckconfig"
         config.write_text(
             CELLS + "\n[build]" + config.read_text().split("[build]", 1)[1]
@@ -65,8 +79,9 @@ class Queries(unittest.TestCase):
         return result
 
     def query(self, name, *options, target="root//app:app", flags=()):
+        cell = "cxx_rules" if name == "explain.bxl:explain" else "cpp_devtools"
         result = self.buck(
-            "bxl", "cpp_devtools//" + name, *flags, "--", "--target", target, *options
+            "bxl", cell + "//" + name, *flags, "--", "--target", target, *options
         )
         return json.loads(result.stdout)
 

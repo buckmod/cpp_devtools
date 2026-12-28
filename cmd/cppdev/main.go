@@ -19,7 +19,11 @@ type query struct {
 }
 
 func (q query) run(name string, result any, options ...string) error {
-	args := append([]string{"bxl", "cpp_devtools//" + name}, q.flags...)
+	cell := "cpp_devtools"
+	if name == "explain.bxl:explain" {
+		cell = "cxx_rules"
+	}
+	args := append([]string{"bxl", cell + "//" + name}, q.flags...)
 	args = append(args, "--")
 	for _, target := range q.targets {
 		if strings.HasPrefix(target, "//") {
