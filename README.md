@@ -7,10 +7,10 @@ bootstrap toolchain.
 
 ## Enable the tools
 
-The [Git starter](https://github.com/buckmod/buckmod/blob/main/docs/workspaces.md#create-a-git-workspace)
+The [C++ starter](https://github.com/buckmod/buck2-cpp-starter/tree/v0.1.0)
 pins this package in the root's `dev_deps`. A registry-backed workspace
 can use an exact version. Both select the same `rules_cppm` providers as
-the application. The root [command catalog](https://github.com/buckmod/buckmod/blob/main/templates/cpp/buck/commands.bzl)
+the application. The root [command catalog](https://github.com/buckmod/buck2-cpp-starter/blob/v0.1.0/buck/commands.bzl)
 selects the queries exposed by the project. The starter synchronizes
 `.buckconfig.d/buckmod-commands` when it creates a workspace.
 
@@ -99,12 +99,14 @@ an empty array. The singular `module` field is populated only for a single
 primary. Each node also lists `sources`, direct `deps` and re-exported
 `forward` edges. The query materializes generated sources before returning.
 
-Check out `buckmod`, `rules_cppm` and
+Check out `buck2-cpp-starter` at `v0.1.0`, `rules_cppm` and
 `rules_cpp_toolchain` next to this checkout. See
 [the consumer workflow](.github/workflows/consumer.yml) for compatible
 revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
-`python3 -m unittest discover -s tests -v`. The tests copy the example
-and local cells into temporary workspaces and use the example's launcher.
+`python3 -m unittest discover -s tests -v`. The tests use the starter's
+launcher and application with local rule and toolchain checkouts. They
+exclude the starter's generated configuration so its Git pins cannot
+override the working trees.
 
 ## Check module structure
 

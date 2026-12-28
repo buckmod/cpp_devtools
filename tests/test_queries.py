@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 REPO = Path(__file__).resolve().parents[1]
 SOURCES = REPO.parent
 CELLS = """[cells]
@@ -41,10 +40,19 @@ class Queries(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name) / "consumer"
         shutil.copytree(
-            SOURCES / "buckmod/templates/cpp",
+            SOURCES / "buck2-cpp-starter",
             self.root,
             ignore=shutil.ignore_patterns(
-                "buck-out", ".buckconfig.local", ".buckconfig.d", ".buckmod"
+                ".git",
+                ".github",
+                ".buckconfig.local",
+                ".buckconfig.d",
+                ".buckmod",
+                ".buck2-commands",
+                "buck-out",
+                "compile_commands.json",
+                "copier.yml",
+                "*.jinja",
             ),
         )
         for name in ("rules_cppm", "rules_cpp_toolchain"):
@@ -72,7 +80,11 @@ class Queries(unittest.TestCase):
 
     def buck(self, *args, check=True):
         result = subprocess.run(
-            ["./buck2", *args], cwd=self.root, capture_output=True, text=True
+            ["./buck2", *args],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         if check:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -196,7 +208,7 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
         for compiler in ("clang", "gcc"):
             flags = ("-c", "rules_cppm.compiler=" + compiler)
 
-            def data(name, *args):
+            def data(name, *args, flags=flags):
                 path = self.query("ide.bxl:" + name, *args, flags=flags)["path"]
                 return json.loads((self.root / path).read_text())
 
@@ -248,7 +260,7 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
                 ["go", "build", "-o", tool, "./cmd/cppdev"], cwd=REPO, check=True
             )
         proc = subprocess.run(
-            [tool, *args], cwd=self.root, text=True, capture_output=True
+            [tool, *args], cwd=self.root, text=True, capture_output=True, check=False
         )
         self.assertEqual(proc.returncode == 0, ok, proc.stdout + proc.stderr)
         return proc
