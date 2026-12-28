@@ -7,16 +7,24 @@ bootstrap toolchain.
 
 ## Enable the tools
 
-The [C++ starter](https://github.com/buckmod/buck2-cpp-starter/tree/v0.1.0)
-pins this package in the root's `dev_deps`. A registry-backed workspace
-can use an exact version. Both select the same `rules_cppm` providers as
-the application. The root [command catalog](https://github.com/buckmod/buck2-cpp-starter/blob/v0.1.0/buck/commands.bzl)
-selects the queries exposed by the project. The starter synchronizes
-`.buckconfig.d/buckmod-commands` when it creates a workspace.
+Select `cpp_devtools` as a direct root `dev_deps` entry. Use the same
+`rules_cppm` providers as the application. Delegate the group in the
+root `.buckconfig` and register the toolchain command separately.
 
-After adding or removing a command provider, run `./buck2 mod resolve`,
-`./buck/sync-commands` and `./buck2 mod check` in order. Commit the lock
-and generated command fragment together. Use `./buck2 cpp --help` to list workspace commands.
+```ini
+[command_groups]
+cpp = cpp_devtools//commands.bxl:commands
+
+[commands]
+cpp.explain = cxx_rules//explain.bxl:explain
+```
+
+The [catalog](commands.bxl) lists the commands shipped with this revision.
+After adding or removing the dependency, run `./buck2 mod resolve` and
+`./buck2 mod check`. Commit the manifest and lock. Removing the dependency
+leaves the toolchain command available.
+
+Use `./buck2 cpp --help` to list workspace commands.
 `cpp explain` comes from the selected C++ toolchain. The other commands
 below use `cpp_devtools`. Qualify application labels with `root//` so
 the query resolves them from the correct cell.
