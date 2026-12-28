@@ -41,7 +41,7 @@ class Queries(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name) / "consumer"
         shutil.copytree(
-            SOURCES / "buckmod-registry/examples/cpp",
+            SOURCES / "buckmod/templates/cpp",
             self.root,
             ignore=shutil.ignore_patterns(
                 "buck-out", ".buckconfig.local", ".buckconfig.d", ".buckmod"

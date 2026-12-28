@@ -7,14 +7,16 @@ bootstrap toolchain.
 
 ## Enable the tools
 
-The [Git starter](https://github.com/buckmod/registry#create-a-git-workspace)
+The [Git starter](https://github.com/buckmod/buckmod/blob/main/docs/workspaces.md#create-a-git-workspace)
 pins this package in the root's `dev_deps`. A registry-backed workspace
 can use an exact version. Both select the same `rules_cppm` providers as
-the application. Only the root's lookup table in `[commands]` registers
-commands. See the [starter configuration](https://github.com/buckmod/registry/blob/main/examples/cpp/.buckconfig).
+the application. The root [command catalog](https://github.com/buckmod/buckmod/blob/main/templates/cpp/buck/commands.bzl)
+selects the queries exposed by the project. The starter synchronizes
+`.buckconfig.d/buckmod-commands` when it creates a workspace.
 
-Run `./buck2 mod resolve` and `./buck2 mod check` after changing
-dependencies. Use `./buck2 cpp --help` to list workspace commands.
+After adding or removing a command provider, run `./buck2 mod resolve`,
+`./buck/sync-commands` and `./buck2 mod check` in order. Commit the lock
+and generated command fragment together. Use `./buck2 cpp --help` to list workspace commands.
 `cpp explain` comes from the selected C++ toolchain. The other commands
 below use `cpp_devtools`. Qualify application labels with `root//` so
 the query resolves them from the correct cell.
@@ -25,6 +27,8 @@ the query resolves them from the correct cell.
 ./buck2 cpp impact --target root//app:app
 ./buck2 cpp explain -m release --target root//app:app
 ./buck2 cpp syntax --target root//app:app --deps true
+./buck2 cpp fmt --target root//app:app
+./buck2 cpp lint --target root//app:app
 ./buck2 cpp check --target root//app:app --deps true
 ```
 
@@ -40,10 +44,11 @@ workspace that exposes the BXL cell directly, the corresponding query is
 
 ```sh
 ./buck2 mod check -m release
-./buck2 bxl cpp_devtools//check.bxl:ci -m release -- --target root//app:app --deps true
+./buck2 cpp ci -m release --target root//app:app --deps true
 ```
 
-Use a Clang configuration. This entry point builds the selected `[check]`
+Use a Clang configuration. The command invokes `cpp_devtools//check.bxl:ci`.
+It builds the selected `[check]`
 subtargets and reads the completed formatting and lint reports, including
 cache hits. A failed compilation, tool error or finding gives the command
 a nonzero exit status. Omit `--deps true` to limit checks to the requested
@@ -70,9 +75,20 @@ targets. Use the individual queries below for JSON output.
   Clang resolves precedence and inheritance. For settings outside the workspace
   or a changed system tool, use `--refresh` with a new value.
 
-To test a working tree, copy [the repository](.) into the consumer at
-`local/devtools`, set `local_paths = {"cpp_devtools": "local/devtools"}`
-in `module()` and regenerate the lock. The repository root is the cell root.
+## Test a local checkout
+
+Copy this repository to `local/devtools` under the workspace root. For a
+Git or archive dependency, load `local` from `@buckmod//:defs.bzl` and add
+the following argument to the root `module(...)` call.
+
+```python
+overrides = {"cpp_devtools": local("local/devtools")},
+```
+
+This reads the local checkout's `MODULE.bzl`. For an exact registry version,
+use `local_paths = {"cpp_devtools": "local/devtools"}` to keep the published
+dependency metadata while testing local files. Run `./buck2 mod resolve`
+and `./buck2 mod check` after adding or removing either override.
 
 ## Module graph and compatibility tests
 
@@ -83,7 +99,7 @@ an empty array. The singular `module` field is populated only for a single
 primary. Each node also lists `sources`, direct `deps` and re-exported
 `forward` edges. The query materializes generated sources before returning.
 
-Check out `registry` as `buckmod-registry`, `rules_cppm` and
+Check out `buckmod`, `rules_cppm` and
 `rules_cpp_toolchain` next to this checkout. See
 [the consumer workflow](.github/workflows/consumer.yml) for compatible
 revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
