@@ -5,6 +5,20 @@ Prelude compilation commands and the module graph from `rules_cppm`.
 Checks use the configured compiler tools and the workspace's Python
 bootstrap toolchain.
 
+## Start with an existing project
+
+The [C++ starter](https://github.com/buckmod/buck2-cpp-starter) includes
+this cell and its BXL aliases. From a locked checkout, use the project's
+launcher directly. The optional [Go client](#check-module-structure) adds
+workspace operations such as writing `compile_commands.json` and applying
+formatting fixes.
+
+```sh
+./buck2 mod check
+./buck2 mod explain cpp_devtools
+./buck2 bxl compdb -- --target root//app:app
+```
+
 ## Enable the tools
 
 Select `buckmod/cpp_devtools` under the local alias `cpp_devtools`
@@ -27,8 +41,9 @@ explain = cxx_rules//explain.bxl:explain
 
 For a new exact release, [import its records](https://github.com/buckmod/buckmod/blob/main/docs/workspaces.md#select-a-registry).
 For a Git pin or a removal, run `./buck2 mod resolve` and
-`./buck2 mod check`. Commit the manifest and lock. Removing the dependency
-leaves the toolchain command available.
+`./buck2 mod check`. When removing `cpp_devtools`, remove its eight
+aliases from `[bxl_aliases]` too. Keep `explain` if the project still uses
+the C++ toolchain. Commit the changed configuration, manifest and lock.
 
 Use `./buck2 bxl compdb -- --help` to inspect the compilation database arguments.
 `bxl explain` comes from the selected C++ toolchain. The other commands
@@ -73,8 +88,8 @@ targets. Use the individual queries below for JSON output.
 - [IDE queries](ide.bxl) return a JSON path for the compilation database,
   preparation result or impact report. Pass `--source-only true` to
   `compdb` to omit scan-generated arguments. The database can still
-  include standard library module sources. Use `sources` for a list of
-  module graph manifests.
+  include standard library module sources. Use `./buck2 bxl cpp_devtools//ide.bxl:sources -- --target root//app:app`
+  for module graph manifests. The starter exposes this query by full label.
 - [Explain](https://github.com/buckmod/rules_cpp_toolchain/blob/main/explain.bxl) reports compiler settings and runtime selection
   from `rules_cpp_toolchain`. The optional `--audit true` materializes
   the linked output and returns its path.
