@@ -30,14 +30,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          repository: buckmod/rules_cppm
-          ref: 99a9030ab06b0ecfdd9a5570ea40f8f23b3efee3
-          path: rules_cppm
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
           repository: buckmod/rules_cpp_toolchain
-          ref: f5b92f3ed9c3f73540cf42bc67313718a6a6ab34
+          ref: 8ca14790731fc9a8f63e174b1548c0c0d221d8d2
           path: rules_cpp_toolchain
           persist-credentials: false
       - name: Install DotSlash

@@ -16,7 +16,6 @@ prelude = prelude
 toolchains = buck/toolchains
 none = none
 cpp_devtools = local/cpp_devtools
-rules_cppm = local/rules_cppm
 rules_cpp_toolchain = local/rules_cpp_toolchain
 
 [external_cells]
@@ -26,11 +25,10 @@ prelude = bundled
 strict_cell_mappings = true
 
 [cell_mappings]
-root = cpp_devtools,prelude,rules_cppm,cxx_rules=rules_cpp_toolchain,toolchains
-toolchains = prelude,root,cxx_rules=rules_cpp_toolchain
-cpp_devtools = prelude,rules_cppm,toolchains
-rules_cpp_toolchain = prelude,rules_cppm,toolchains
-rules_cppm = prelude,toolchains
+root = cpp_devtools,prelude,cxx_rules=rules_cpp_toolchain,toolchains
+toolchains = prelude,root
+cpp_devtools = prelude,toolchains
+rules_cpp_toolchain = prelude,toolchains
 prelude = toolchains,config=prelude,ovr_config=prelude,fbcode=none,fbcode_macros=none,fbsource=none,buck=none
 """
 
@@ -55,7 +53,7 @@ class Queries(unittest.TestCase):
                 "*.jinja",
             ),
         )
-        for name in ("rules_cppm", "rules_cpp_toolchain"):
+        for name in ("rules_cpp_toolchain",):
             shutil.copytree(
                 SOURCES / name,
                 self.root / "local" / name,
@@ -191,7 +189,7 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
         self.assertNotEqual(self.buck(*args, check=False).returncode, 0)
 
     def test_manifest(self):
-        shutil.copytree(SOURCES / "rules_cppm/tests/network", self.root / "network")
+        shutil.copytree(REPO / "tests/network", self.root / "network")
         for target, names in [
             ("root//network:client", ["net", "net.http"]),
             ("root//app:app", ["math"]),
@@ -215,7 +213,7 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
             + '\ncxx_library(name="plain", srcs=["plain.cc"])\n'
         )
         for compiler in ("clang", "gcc"):
-            flags = ("-c", "rules_cppm.compiler=" + compiler)
+            flags = ("-c", "cxx.compiler=" + compiler)
 
             def data(name, *args, flags=flags):
                 path = self.query("ide.bxl:" + name, *args, flags=flags)["path"]
@@ -245,7 +243,7 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
                     "ide.bxl:compdb",
                     "--source-only",
                     source_only,
-                    flags=("-c", "rules_cppm.compiler=" + compiler),
+                    flags=("-c", "cxx.compiler=" + compiler),
                 )["path"]
                 db = json.loads((self.root / path).read_text())
                 names = {Path(row["file"]).name for row in db}
@@ -257,7 +255,7 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
                 "ide.bxl:prepare",
                 "--file",
                 "main.cc",
-                flags=("-c", "rules_cppm.compiler=" + compiler),
+                flags=("-c", "cxx.compiler=" + compiler),
             )
             (row,) = json.loads((self.root / prepared["path"]).read_text())
             self.assertTrue(row["file"].endswith("main.cc"))
@@ -275,7 +273,7 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
         return proc
 
     def test_structure(self):
-        shutil.copytree(SOURCES / "rules_cppm/tests/network", self.root / "network")
+        shutil.copytree(REPO / "tests/network", self.root / "network")
         self.cppdev("modules", "-m", "release", "//network:client", "//app:app")
         (self.root / "network/net.cppm").write_text(
             "export module net;\nimport absent;\n"

@@ -1,7 +1,7 @@
 # cpp_devtools
 
 The [BXL cell](.) queries configured Buck2 C++ targets. It reads
-Prelude compilation commands and the module graph from `rules_cppm`.
+compilation commands and module providers from the bundled Prelude.
 Checks use the configured compiler tools and the workspace's Python
 bootstrap toolchain.
 
@@ -22,8 +22,7 @@ formatting fixes.
 ## Enable the tools
 
 Select `buckmod/cpp_devtools` under the local alias `cpp_devtools`
-in root `dev_deps`. For a Git pin, pass `package = "buckmod/cpp_devtools"`. Use the same
-`rules_cppm` providers as the application. Add the selected aliases to the
+in root `dev_deps`. For a Git pin, pass `package = "buckmod/cpp_devtools"`. Add the selected aliases to the
 root `.buckconfig`. The last alias uses a separate toolchain provider.
 
 ```ini
@@ -107,15 +106,15 @@ targets. Use the individual queries below for JSON output.
 ## Test a local checkout
 
 Copy this repository to `local/devtools` under the workspace root. For a
-Git or archive dependency, load `local` from `@buckmod//:defs.bzl` and add
-the following argument to the root `module(...)` call.
+Git or archive dependency, add the following argument to the root
+`module(...)` call.
 
 ```python
 overrides = {"buckmod/cpp_devtools": local("local/devtools")},
 ```
 
 This reads the local checkout's `.buckconfig.d/modules.lock`. Regenerate it in the producer after editing its manifest. For an exact registry version,
-load `checkout` and use `overrides = {"buckmod/cpp_devtools": checkout("local/devtools")}` to keep the published
+use `overrides = {"buckmod/cpp_devtools": checkout("local/devtools")}` to keep the published
 dependency metadata while testing local files. Run `./buck2 mod resolve`
 and `./buck2 mod check` after adding or removing either override.
 
@@ -128,7 +127,7 @@ an empty array. The singular `module` field is populated only for a single
 primary. Each node also lists `sources`, direct `deps` and re-exported
 `forward` edges. The query materializes generated sources before returning.
 
-Check out `buck2-cpp-starter`, `rules_cppm` and
+Check out `buck2-cpp-starter` and
 `rules_cpp_toolchain` next to this checkout. See
 [the consumer workflow](.github/workflows/consumer.yml) for compatible
 revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
@@ -199,9 +198,8 @@ cppdev audit //app:app
 cppdev audit --require-baseline -m arm //app:app
 ```
 
-The command requests `explain.bxl:explain --audit true`. For a registered
-Buckmod SDK the query follows the selected profile to its locked sysroot
-artifact and checks the target triple. The command passes that triple and
+The command requests `explain.bxl:explain --audit true`. For a pinned
+SDK the query reads the selected workspace profile and checks the target triple. The command passes that triple and
 the pinned `sdk.abi` JSON to `clangup audit` and returns its exit status.
 For an unpinned local toolchain it inspects the ELF file. Use
 `--require-baseline` for a deployment check that rejects missing metadata.
