@@ -93,7 +93,7 @@ the following argument to the root `module(...)` call.
 overrides = {"cpp_devtools": local("local/devtools")},
 ```
 
-This reads the local checkout's `MODULE.bzl`. For an exact registry version,
+This reads the local checkout's `.buckconfig.d/modules.lock`. Regenerate it in the producer after editing its manifest. For an exact registry version,
 use `local_paths = {"cpp_devtools": "local/devtools"}` to keep the published
 dependency metadata while testing local files. Run `./buck2 mod resolve`
 and `./buck2 mod check` after adding or removing either override.
@@ -107,7 +107,7 @@ an empty array. The singular `module` field is populated only for a single
 primary. Each node also lists `sources`, direct `deps` and re-exported
 `forward` edges. The query materializes generated sources before returning.
 
-Check out `buck2-cpp-starter` at `v0.2.0`, `rules_cppm` and
+Check out `buck2-cpp-starter` at `v0.3.0`, `rules_cppm` and
 `rules_cpp_toolchain` next to this checkout. See
 [the consumer workflow](.github/workflows/consumer.yml) for compatible
 revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
