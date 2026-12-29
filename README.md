@@ -20,7 +20,8 @@ cpp.explain = cxx_rules//explain.bxl:explain
 ```
 
 The [catalog](commands.bxl) lists the commands shipped with this revision.
-After adding or removing the dependency, run `./buck2 mod resolve` and
+For a new exact release, [import its records](https://github.com/buckmod/buckmod/blob/main/docs/workspaces.md#select-a-registry).
+For a Git pin or a removal, run `./buck2 mod resolve` and
 `./buck2 mod check`. Commit the manifest and lock. Removing the dependency
 leaves the toolchain command available.
 
