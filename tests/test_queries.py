@@ -1,6 +1,7 @@
 """Check the working rule cell in a separate consumer on a persistent daemon."""
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -48,7 +49,6 @@ class Queries(unittest.TestCase):
                 ".buckconfig.local",
                 ".buckconfig.d",
                 ".buckmod",
-                ".buck2-commands",
                 "buck-out",
                 "compile_commands.json",
                 "copier.yml",
@@ -72,6 +72,8 @@ class Queries(unittest.TestCase):
             self.root / "local/cpp_devtools",
             ignore=shutil.ignore_patterns(".git", "buck-out", "__pycache__"),
         )
+        if os.getenv("BUCK2"):
+            (self.root / "buck2").write_text('#!/bin/sh\nexec "$BUCK2" "$@"\n')
         config = self.root / ".buckconfig"
         config.write_text(
             CELLS + "\n[build]" + config.read_text().split("[build]", 1)[1]
@@ -105,6 +107,10 @@ class Queries(unittest.TestCase):
             report["data"]["status"], "success" if success else "failure", report
         )
         return report
+
+    def test_alias(self):
+        explicit = self.query("check.bxl:fmt")
+        self.assertEqual(json.loads(self.buck("bxl", "fmt", "--", "--target", "root//app:app").stdout), explicit)
 
     def test_discovery(self):
         fmt = self.root / ".clang-format"

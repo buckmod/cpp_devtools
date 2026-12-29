@@ -8,37 +8,41 @@ bootstrap toolchain.
 ## Enable the tools
 
 Select `cpp_devtools` as a direct root `dev_deps` entry. Use the same
-`rules_cppm` providers as the application. Delegate the group in the
-root `.buckconfig` and register the toolchain command separately.
+`rules_cppm` providers as the application. Add the selected aliases to the
+root `.buckconfig`. The last alias uses a separate toolchain provider.
 
 ```ini
-[command_groups]
-cpp = cpp_devtools//commands.bxl:commands
-
-[commands]
-cpp.explain = cxx_rules//explain.bxl:explain
+[bxl_aliases]
+fmt = cpp_devtools//check.bxl:fmt
+lint = cpp_devtools//check.bxl:lint
+check = cpp_devtools//check.bxl:all
+ci = cpp_devtools//check.bxl:ci
+syntax = cpp_devtools//syntax.bxl:check
+compdb = cpp_devtools//ide.bxl:compdb
+prepare = cpp_devtools//ide.bxl:prepare
+impact = cpp_devtools//ide.bxl:impact
+explain = cxx_rules//explain.bxl:explain
 ```
 
-The [catalog](commands.bxl) lists the commands shipped with this revision.
 For a new exact release, [import its records](https://github.com/buckmod/buckmod/blob/main/docs/workspaces.md#select-a-registry).
 For a Git pin or a removal, run `./buck2 mod resolve` and
 `./buck2 mod check`. Commit the manifest and lock. Removing the dependency
 leaves the toolchain command available.
 
-Use `./buck2 cpp --help` to list workspace commands.
-`cpp explain` comes from the selected C++ toolchain. The other commands
+Use `./buck2 bxl compdb -- --help` to inspect the compilation database arguments.
+`bxl explain` comes from the selected C++ toolchain. The other commands
 below use `cpp_devtools`. Qualify application labels with `root//` so
 the query resolves them from the correct cell.
 
 ```sh
-./buck2 cpp compdb --target root//app:app
-./buck2 cpp prepare --target root//app:app --file main.cc
-./buck2 cpp impact --target root//app:app
-./buck2 cpp explain -m release --target root//app:app
-./buck2 cpp syntax --target root//app:app --deps true
-./buck2 cpp fmt --target root//app:app
-./buck2 cpp lint --target root//app:app
-./buck2 cpp check --target root//app:app --deps true
+./buck2 bxl compdb -- --target root//app:app
+./buck2 bxl prepare -- --target root//app:app --file main.cc
+./buck2 bxl impact -- --target root//app:app
+./buck2 bxl explain -m release -- --target root//app:app
+./buck2 bxl syntax -- --target root//app:app --deps true
+./buck2 bxl fmt -- --target root//app:app
+./buck2 bxl lint -- --target root//app:app
+./buck2 bxl check -- --target root//app:app --deps true
 ```
 
 Use `--source-only true` for editors that build their own module files.
@@ -53,7 +57,7 @@ workspace that exposes the BXL cell directly, the corresponding query is
 
 ```sh
 ./buck2 mod check -m release
-./buck2 cpp ci -m release --target root//app:app --deps true
+./buck2 bxl ci -m release -- --target root//app:app --deps true
 ```
 
 Use a Clang configuration. The command invokes `cpp_devtools//check.bxl:ci`.
@@ -108,7 +112,7 @@ an empty array. The singular `module` field is populated only for a single
 primary. Each node also lists `sources`, direct `deps` and re-exported
 `forward` edges. The query materializes generated sources before returning.
 
-Check out `buck2-cpp-starter` at `v0.3.0`, `rules_cppm` and
+Check out `buck2-cpp-starter`, `rules_cppm` and
 `rules_cpp_toolchain` next to this checkout. See
 [the consumer workflow](.github/workflows/consumer.yml) for compatible
 revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
