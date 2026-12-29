@@ -26,7 +26,6 @@ def _sources(ctx):
             ctx.output.ensure_multiple(cmd_args(node.sources.values()))
         target = str(label.raw_target())
         manifest = actions.write_json("sources/{}.json".format(len(outputs)), {
-            "version": 1,
             "target": target,
             "configuration": str(label),
             "graph": nodes,

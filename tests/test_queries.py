@@ -100,6 +100,7 @@ class Queries(unittest.TestCase):
     def check_report(self, kind, success):
         (path,) = self.query("check.bxl:" + kind).values()
         report = json.loads((self.root / path).read_text())
+        self.assertEqual(set(report), {"data", "files", "findings"})
         self.assertEqual(
             report["data"]["status"], "success" if success else "failure", report
         )
@@ -190,7 +191,9 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
             ("root//app:app", ["math"]),
         ]:
             (path,) = self.query("ide.bxl:sources", target=target)
-            graph = json.loads((self.root / path).read_text())["graph"]
+            manifest = json.loads((self.root / path).read_text())
+            self.assertEqual(set(manifest), {"target", "configuration", "graph"})
+            graph = manifest["graph"]
             (importer,) = [node for node in graph.values() if not node["modules"]]
             self.assertEqual(len(importer["deps"]), 1)
             provider = graph[importer["deps"][0]]

@@ -20,7 +20,6 @@ type node struct {
 
 type manifest struct {
 	Graph                 map[string]node
-	Version               int
 	Target, Configuration string
 }
 
@@ -42,17 +41,14 @@ func checkManifests(paths []string, cwd string, opts cxxmodules.Options) (*cxxmo
 		if err := json.Unmarshal(data, &m); err != nil {
 			return nil, fmt.Errorf("reading Buck module sources %s: %w", path, err)
 		}
-		if m.Version != 1 || m.Target == "" || m.Graph == nil {
-			return nil, fmt.Errorf("%s: expected a Buck2 module source manifest (version 1)", path)
+		if m.Target == "" || m.Configuration == "" || m.Graph == nil {
+			return nil, fmt.Errorf("%s: expected a Buck2 module source manifest", path)
 		}
 		if _, ok := m.Graph[m.Target]; !ok {
 			return nil, fmt.Errorf("%s: missing graph root %s", path, m.Target)
 		}
 		// Buck2 serializes the configured label as "cell//pkg:name (configuration)".
 		key := strings.TrimPrefix(m.Configuration, m.Target+" ")
-		if key == "" {
-			key = path
-		}
 		if groups[key] == nil {
 			groups[key] = m.Graph
 			continue

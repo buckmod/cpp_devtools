@@ -20,7 +20,6 @@ def write_report(output, files, findings):
     Path(output).write_text(
         json.dumps(
             {
-                "version": 1,
                 "data": {"status": status, "message": message},
                 "files": files,
                 "findings": findings,

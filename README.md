@@ -101,8 +101,8 @@ and `./buck2 mod check` after adding or removing either override.
 
 ## Module graph and compatibility tests
 
-Each file returned by `ide.bxl:sources` contains the schema `version` (1),
-`target`, `configuration` and a `graph` keyed by node label. Read the
+Each file returned by `ide.bxl:sources` contains `target`, `configuration`
+and a `graph` keyed by node label. Read the
 `modules` array for all primary names owned by that node. Importers have
 an empty array. The singular `module` field is populated only for a single
 primary. Each node also lists `sources`, direct `deps` and re-exported

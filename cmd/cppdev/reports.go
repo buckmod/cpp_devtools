@@ -9,10 +9,9 @@ import (
 )
 
 type checkReport struct {
-	Files   []string `json:"files"`
-	Version int      `json:"version"`
-	Target  string   `json:"-"`
-	Data    struct {
+	Files  []string `json:"files"`
+	Target string   `json:"-"`
+	Data   struct {
 		Status string `json:"status"`
 	} `json:"data"`
 	Findings []finding `json:"findings"`
@@ -41,7 +40,7 @@ func readReport(path string) (checkReport, error) {
 	if len(report.Findings) > 0 {
 		status = "failure"
 	}
-	if report.Version != 1 || report.Data.Status != status {
+	if report.Files == nil || report.Findings == nil || report.Data.Status != status {
 		return report, fmt.Errorf("invalid check report %s", path)
 	}
 	for _, f := range report.Findings {
