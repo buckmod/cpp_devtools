@@ -7,7 +7,8 @@ bootstrap toolchain.
 
 ## Enable the tools
 
-Select `cpp_devtools` as a direct root `dev_deps` entry. Use the same
+Select `buckmod/cpp_devtools` under the local alias `cpp_devtools`
+in root `dev_deps`. For a Git pin, pass `package = "buckmod/cpp_devtools"`. Use the same
 `rules_cppm` providers as the application. Add the selected aliases to the
 root `.buckconfig`. The last alias uses a separate toolchain provider.
 
@@ -95,11 +96,11 @@ Git or archive dependency, load `local` from `@buckmod//:defs.bzl` and add
 the following argument to the root `module(...)` call.
 
 ```python
-overrides = {"cpp_devtools": local("local/devtools")},
+overrides = {"buckmod/cpp_devtools": local("local/devtools")},
 ```
 
 This reads the local checkout's `.buckconfig.d/modules.lock`. Regenerate it in the producer after editing its manifest. For an exact registry version,
-use `local_paths = {"cpp_devtools": "local/devtools"}` to keep the published
+load `checkout` and use `overrides = {"buckmod/cpp_devtools": checkout("local/devtools")}` to keep the published
 dependency metadata while testing local files. Run `./buck2 mod resolve`
 and `./buck2 mod check` after adding or removing either override.
 
