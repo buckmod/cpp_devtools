@@ -108,7 +108,98 @@ class Queries(unittest.TestCase):
 
     def test_alias(self):
         explicit = self.query("check.bxl:fmt")
-        self.assertEqual(json.loads(self.buck("bxl", "fmt", "--", "--target", "root//app:app").stdout), explicit)
+        self.assertEqual(
+            json.loads(
+                self.buck("bxl", "fmt", "--", "--target", "root//app:app").stdout
+            ),
+            explicit,
+        )
+
+    def test_foreign_module_provider(self):
+        # Preserve the actual module compilation database, but publish the
+        # module provider from a different file, as a second rule cell would.
+        (self.root / "app/foreign.bzl").write_text("""
+load("@prelude//cxx:comp_db.bzl", "CxxCompilationDbInfo")
+
+ModuleCompilationInfo = provider(fields = {})
+
+def _impl(ctx):
+    return [DefaultInfo(), ctx.attrs.dep[CxxCompilationDbInfo], ModuleCompilationInfo()]
+
+foreign = rule(impl = _impl, attrs = {"dep": attrs.dep()})
+""")
+        build = self.root / "app/BUCK"
+        build.write_text(
+            'load(":foreign.bzl", "foreign")\n'
+            + build.read_text()
+            + '\nforeign(name = "foreign", dep = ":app")\n'
+        )
+        for entry, *args in [
+            ("ide.bxl:compdb",),
+            ("ide.bxl:compdb", "--source-only", "true"),
+            ("ide.bxl:prepare", "--file", "main.cc"),
+            ("ide.bxl:impact",),
+            ("ide.bxl:sources",),
+            ("check.bxl:fmt",),
+            ("check.bxl:lint",),
+        ]:
+            with self.subTest(entry=entry, args=args):
+                result = self.buck(
+                    "bxl",
+                    "cpp_devtools//" + entry,
+                    "--",
+                    "--target",
+                    "root//app:foreign",
+                    *args,
+                    check=False,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("app:foreign", result.stderr)
+                self.assertIn("ModuleCompilationInfo", result.stderr)
+                self.assertIn("foreign.bzl", result.stderr)
+                self.assertIn("bindings.bzl", result.stderr)
+
+    def test_plain_cpp_without_module_toolchain(self):
+        (self.root / "buck/toolchains/TOOLCHAINS").write_text("""
+load("@prelude//toolchains:cxx.bzl", "system_cxx_toolchain")
+load("@prelude//toolchains:python.bzl", "system_python_bootstrap_toolchain")
+
+system_python_bootstrap_toolchain(name = "python_bootstrap", visibility = ["PUBLIC"])
+system_cxx_toolchain(name = "cxx", compiler_type = "clang", compiler = "clang",
+                     cxx_compiler = "clang++", visibility = ["PUBLIC"])
+""")
+        (self.root / "app/BUCK").write_text(
+            'cxx_library(name = "app", srcs = ["main.cc"])\n'
+        )
+        src = self.root / "app/main.cc"
+        src.write_text("int   plain(){return 1;}\n")
+        self.check_report("fmt", False)
+        self.cppdev("fix", "--kind", "fmt", "--apply", "//app:app")
+        self.assertEqual(src.read_text(), "int plain() { return 1; }\n")
+        self.check_report("fmt", True)
+        path = self.query("ide.bxl:compdb")["path"]
+        (row,) = json.loads((self.root / path).read_text())
+        self.assertTrue(row["file"].endswith("main.cc"))
+
+        # Registering the workspace's formatter should also affect the same
+        # ordinary library when queried by itself on a warm daemon.
+        formatter = self.root / "llvm/bin/clang-format"
+        formatter.parent.mkdir(parents=True)
+        formatter.write_text("#!/bin/sh\nsed 's/plain/formatted/'\n")
+        formatter.chmod(0o755)
+        tools = self.root / "buck/toolchains/TOOLCHAINS"
+        registration = (
+            'load("@prelude//cxx/modules:toolchain.bzl", "module_toolchain")\n'
+            + tools.read_text()
+            + '\nmodule_toolchain(name = "modules", prefix = {}, visibility = ["PUBLIC"])\n'
+        )
+        tools.write_text(registration.format(json.dumps(str(formatter.parents[1]))))
+        report = self.check_report("fmt", False)
+        self.assertIn("int formatted()", report["findings"][0]["diff"])
+        tools.write_text(registration.format("None"))
+        result = self.buck("bxl", "fmt", "--", "--target", "root//app:app", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("toolchains//:modules", result.stderr)
 
     def test_discovery(self):
         fmt = self.root / ".clang-format"
@@ -250,6 +341,11 @@ cxx_library(name="app", srcs=["plain.cc", ":gen"])
                 self.assertTrue({"std" + ext, "std.compat" + ext} <= names, names)
                 if source_only == "true":
                     self.assertNotIn("-fmodule-file=", str(db))
+                    self.assertNotIn("-fmodule-mapper=", str(db))
+                    for row in db:
+                        self.assertFalse(
+                            any(a.startswith("@") for a in row["arguments"]), row
+                        )
 
             prepared = self.query(
                 "ide.bxl:prepare",

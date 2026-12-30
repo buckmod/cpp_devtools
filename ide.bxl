@@ -1,20 +1,17 @@
 """Project configured rule outputs without reconstructing compiler commands."""
 
-load("@prelude//cxx/modules:providers.bzl", "ModuleCommands", "ModuleCompilationInfo")
-load("@prelude//cxx/modules:toolchain.bzl", "ModuleTools", "compiler_flags")
 load("@prelude//:paths.bzl", "paths")
-load("@prelude//utils:utils.bzl", "flatten")
 load("@prelude//cxx:comp_db.bzl", "CxxCompilationDbInfo")
+load("@prelude//utils:utils.bzl", "flatten")
+load(":bindings.bzl", "ModuleCommands", "ModuleTools", "compiler_flags", "module_info")
 
 def _sources(ctx):
     targets = ctx.cli_args.target + flatten(ctx.cli_args.pattern)
     actions = ctx.bxl_actions().actions
     outputs = []
     for label, result in ctx.analysis(ctx.configured_targets(targets, modifiers = ctx.modifiers)).items():
-        module = result.providers().get(ModuleCompilationInfo)
+        module = module_info(result, required = label.raw_target() in ctx.cli_args.target)
         if not module:
-            if label.raw_target() in ctx.cli_args.target:
-                fail("{} does not provide ModuleCompilationInfo".format(label))
             continue
         graph = module.graph
         nodes = {}
@@ -44,9 +41,9 @@ sources = bxl_main(
 )
 
 def _impact(ctx):
-    driver = ctx.analysis(ctx.configured_targets("//:tools", modifiers = ctx.modifiers)).providers()[RunInfo]
     node = ctx.configured_targets(ctx.cli_args.target, modifiers = ctx.modifiers)
-    graph = ctx.analysis(node).providers()[ModuleCompilationInfo].graph
+    graph = module_info(ctx.analysis(node), required = True).graph
+    driver = ctx.analysis(ctx.configured_targets("//:driver", modifiers = ctx.modifiers)).providers()[RunInfo]
     actions = ctx.bxl_actions().actions
     manifest = actions.write_json("plans.json", [
         {"label": entry.label, "plan": entry.plan}
@@ -70,11 +67,12 @@ def _single_unit(ctx):
         target = owners[0].label
         path = paths.relativize(path, target.package)
     node = ctx.configured_targets(target, modifiers = ctx.modifiers)
-    providers = ctx.analysis(node).providers()
-    matches = [e for e in providers[CxxCompilationDbInfo].info.values() if e.src.short_path == path and not e.is_header]
+    result = ctx.analysis(node)
+    module = module_info(result)
+    matches = [e for e in result.providers()[CxxCompilationDbInfo].info.values() if e.src.short_path == path and not e.is_header]
     if len(matches) != 1:
         fail("Expected one translation unit named {} in {}".format(path, node.label))
-    return [(providers.get(ModuleCompilationInfo), matches, None)]
+    return [(module, matches, None)]
 
 def _command(entry, module, commands):
     if commands != None:
@@ -142,11 +140,10 @@ def _compdb(ctx):
     deps = ctx.cquery().deps(targets, -1, "target_deps()")
     groups = []
     for result in ctx.analysis(deps).values():
-        providers = result.providers()
-        info = providers.get(CxxCompilationDbInfo)
+        info = result.providers().get(CxxCompilationDbInfo)
         if not info:
             continue
-        module = providers.get(ModuleCompilationInfo)
+        module = module_info(result)
         entries = [e for e in info.info.values() if not e.is_header]
         groups.append((module, entries, info.toolchain.cxx_compiler_info if module else None))
     _database(ctx, groups, ctx.cli_args.source_only)

@@ -2,17 +2,27 @@
 
 load("@prelude//decls:toolchains_common.bzl", "toolchains_common")
 load("@prelude//python_bootstrap:toolchain.bzl", "PythonBootstrapToolchainInfo")
-load("@prelude//cxx/modules:toolchain.bzl", "ModuleTools", "module_tools_dep")
+load(":bindings.bzl", "ModuleTools", "module_tools_dep")
 
-def _impl(ctx):
+def _driver(ctx):
     python = ctx.attrs._python[PythonBootstrapToolchainInfo].interpreter
-    return [DefaultInfo(), ctx.attrs.tools[ModuleTools], RunInfo(args = cmd_args(python, "-B", ctx.attrs.driver))]
+    return [DefaultInfo(), RunInfo(args = cmd_args(python, "-B", ctx.attrs.driver))]
 
-developer_tools = rule(
-    impl = _impl,
+check_driver = rule(
+    impl = _driver,
     attrs = {
-        "tools": module_tools_dep(),
         "_python": toolchains_common.python_bootstrap(),
         "driver": attrs.source(),
+    },
+)
+
+def _tools(ctx):
+    return [DefaultInfo(), ctx.attrs.driver[RunInfo], ctx.attrs.tools[ModuleTools]]
+
+developer_tools = rule(
+    impl = _tools,
+    attrs = {
+        "driver": attrs.dep(providers = [RunInfo]),
+        "tools": module_tools_dep(),
     },
 )

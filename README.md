@@ -1,9 +1,9 @@
 # cpp_devtools
 
-The [BXL cell](.) queries configured Buck2 C++ targets. It reads
-compilation commands and module providers from the bundled Prelude.
-Checks use the configured compiler tools and the workspace's Python
-bootstrap toolchain.
+This BXL cell queries configured Buck2 C++ targets for editor commands,
+module graphs and source checks. The default [module bindings](bindings.bzl)
+use the Prelude bundled with the [Buckmod fork](https://github.com/buckmod/buck2).
+Checks run with the workspace's Python bootstrap toolchain.
 
 ## Start with an existing project
 
@@ -68,6 +68,45 @@ workspace that exposes the BXL cell directly, the corresponding query is
 ./buck2 bxl cpp_devtools//ide.bxl:compdb -- --target root//app:app --source-only true
 ```
 
+### Tool requirements
+
+| Operation | Tools selected by the query |
+| --- | --- |
+| Format sources | Python bootstrap and the registered module toolchain's `clang-format`, or `clang-format` on `PATH` when that toolchain is absent |
+| Run lint or the combined checks | A Clang configuration and `toolchains//:modules` for `clang-tidy` and header dependency validation |
+| Export module commands | The configured module rules and the standard library query from `toolchains//:modules` |
+| Check syntax | The target's native Clang `[check]` subtarget |
+
+An ordinary C++ workspace can run `fmt` and
+`cppdev fix --kind fmt --apply //app:app` with just the C++ and Python
+bootstrap toolchains. Registering `toolchains//:modules` selects its
+formatter for the whole workspace, including ordinary libraries in a
+mixed project. A broken registration surfaces as a toolchain error.
+
+### Use standalone rules_cppm with upstream Buck2
+
+Buck2 identifies a provider by its defining file and name. The module
+rules, `toolchains//:modules` registration and developer queries must
+use the same provider definitions. If a query finds a different
+`ModuleCompilationInfo`, it reports the target and defining file.
+Falling back to an ordinary compile command would omit standard library
+entries and retain BMI arguments in a source-only database.
+
+For a project using [standalone rules_cppm](https://github.com/buckmod/rules_cppm),
+make both cells visible in the workspace and let `cpp_devtools` load
+`@rules_cppm`. In a local copy of [bindings.bzl](bindings.bzl), change
+the two load paths as follows. Keep the imported symbols and aliases.
+
+| Default Prelude binding | Standalone binding |
+| --- | --- |
+| `@prelude//cxx/modules:providers.bzl` | `@rules_cppm//:providers.bzl` |
+| `@prelude//cxx/modules:toolchain.bzl` | `@rules_cppm//:toolchain.bzl` |
+
+Register `module_toolchain` from the same standalone cell. Use full BXL
+labels as shown above on upstream Buck2. The short aliases require the
+fork. `explain` and `cppdev audit` additionally require the project's
+`cxx_rules//explain.bxl:explain` query.
+
 ## Enforce checks in CI
 
 ```sh
@@ -127,14 +166,16 @@ an empty array. The singular `module` field is populated only for a single
 primary. Each node also lists `sources`, direct `deps` and re-exported
 `forward` edges. The query materializes generated sources before returning.
 
-Check out `buck2-cpp-starter` and
-`rules_cpp_toolchain` next to this checkout. See
-[the consumer workflow](.github/workflows/consumer.yml) for compatible
-revisions and Linux packages. With DotSlash, Clang and GCC on PATH run
-`python3 -m unittest discover -s tests -v`. The tests use the starter's
-launcher and application with local rule and toolchain checkouts. They
-exclude the starter's generated configuration so its Git pins cannot
-override the working trees.
+Check out `buck2-cpp-starter` and `rules_cpp_toolchain` alongside
+`cpp_devtools`. The [consumer workflow](.github/workflows/consumer.yml)
+selects the starter's `main` branch or the revision in `STARTER_TEST_REF`.
+It checks out the toolchain commit recorded in that starter's
+`.buckconfig.d/modules.lock`. Use the same pair to reproduce CI locally.
+
+With DotSlash, Go, Clang and GCC on PATH, run `go test ./...` and
+`python3 -m unittest discover -s tests -v`. Each test creates an isolated
+consumer using the starter's launcher and application. Local cells replace
+the locked dependencies so the tests exercise edits to both working trees.
 
 ## Check module structure
 

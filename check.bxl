@@ -1,10 +1,10 @@
 """Run source checks for configured C++ targets without requesting their links."""
 
+load("@prelude//:paths.bzl", "paths")
 load("@prelude//cxx:comp_db.bzl", "CxxCompilationDbInfo")
 load("@prelude//utils:utils.bzl", "flatten")
-load("@prelude//cxx/modules:providers.bzl", "ModuleCompilationInfo")
 load(":actions.bzl", "source_check")
-load("@prelude//:paths.bzl", "paths")
+load(":bindings.bzl", "has_module_tools", "module_info")
 load(":syntax.bxl", "syntax_failures")
 
 def _targets(ctx):
@@ -13,23 +13,22 @@ def _targets(ctx):
         targets = ctx.cquery().deps(targets, -1, "target_deps()")
     selected = []
     for label, result in ctx.analysis(targets).items():
-        providers = result.providers()
-        database = providers.get(CxxCompilationDbInfo)
+        database = result.providers().get(CxxCompilationDbInfo)
         if not database:
             continue
-        module = providers.get(ModuleCompilationInfo)
+        module = module_info(result)
         files = list(database.info.keys())
         if module:
             files.extend(module.headers)
         dirs = {str(src): paths.dirname(ctx.fs.abs_path_unsafe(src)) for src in files if src.is_source}
         if dirs:
-            selected.append((str(label), result, dirs))
+            selected.append(struct(label = str(label), result = result, dirs = dirs))
     if not selected:
         fail("No C++ sources for the selected targets")
     return selected
 
 def _dirs(ctx):
-    ctx.output.print_json(sorted({d: True for _, _, dirs in _targets(ctx) for d in dirs.values()}.keys()))
+    ctx.output.print_json(sorted({d: True for target in _targets(ctx) for d in target.dirs.values()}.keys()))
 
 def _configs(ctx, dirs, kind, seen):
     root = ctx.fs.abs_path_unsafe(ctx.root())
@@ -54,40 +53,42 @@ def _configs(ctx, dirs, kind, seen):
     return files
 
 def _reports(ctx, kind, strict = False):
-    tools = ctx.analysis(ctx.configured_targets("//:tools", modifiers = ctx.modifiers)).as_dependency()
+    targets = _targets(ctx)
+    # A mixed workspace uses one formatter even when only a native library is selected.
+    tool_target = "//:driver" if kind == "fmt" and not has_module_tools(ctx) else "//:tools"
+    tools = ctx.analysis(ctx.configured_targets(tool_target, modifiers = ctx.modifiers)).as_dependency()
     actions = ctx.bxl_actions().actions
-    labels = []
     requests = []
     seen = {}
     configs = [json.decode(arg) for arg in ctx.cli_args.config]
-    for label, result, dirs in _targets(ctx):
-        labels.append(label)
+    for target in targets:
+        dep = target.result.as_dependency()
         for name in ["fmt", "lint"]:
             if kind in [name, "all"]:
                 # Keep unrelated packages and the other tool out of the action key.
                 inputs = [(base, digest) for tool, base, digest in configs if tool == name and any([
-                    base == "/" or d == base or d.startswith(base + "/") for d in dirs.values()
+                    base == "/" or d == base or d.startswith(base + "/") for d in target.dirs.values()
                 ])]
                 requests.append((source_check, {
-                    "kind": name, "target": result.as_dependency(), "tools": tools,
-                    "config_files": _configs(ctx, dirs, name, seen),
+                    "kind": name, "target": dep, "tools": tools,
+                    "config_files": _configs(ctx, target.dirs, name, seen),
                     "config": sha256(json.encode(inputs) + ctx.cli_args.refresh),
                 }))
     results = ctx.resolve(actions, actions.anon_targets(requests).promise)
     outputs = [result[DefaultInfo].default_outputs[0] for result in results]
     reports = {}
-    for i, label in enumerate(labels):
+    for i, target in enumerate(targets):
         if kind == "all":
             report = actions.declare_output(str(i) + ".json")
             actions.run(
                 cmd_args(tools[RunInfo], "combine", outputs[i * 2], outputs[i * 2 + 1], report.as_output()),
                 category = "cpp_check_all",
-                identifier = label,
+                identifier = target.label,
                 local_only = True,
             )
         else:
             report = outputs[i]
-        reports[label] = report
+        reports[target.label] = report
     if strict:
         checked = actions.declare_output("checked")
         actions.dynamic_output_new(_verify(

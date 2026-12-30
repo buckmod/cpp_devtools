@@ -1,8 +1,7 @@
 """Share one configured target's checks across BXL requests."""
 
 load("@prelude//cxx:comp_db.bzl", "CxxCompilationDbInfo")
-load("@prelude//cxx/modules:providers.bzl", "ModuleCommands", "ModuleCompilationInfo")
-load("@prelude//cxx/modules:toolchain.bzl", "ModuleTools")
+load(":bindings.bzl", "ModuleCommands", "ModuleCompilationInfo", "ModuleTools")
 
 def _lint(actions, settings, command, output):
     depfile = actions.declare_output(settings.base + ".d", has_content_based_path = True)
@@ -34,7 +33,7 @@ _module_checks = dynamic_actions(
 
 def _check(ctx):
     target = ctx.attrs.target
-    tools = ctx.attrs.tools[ModuleTools]
+    tools = ctx.attrs.tools.get(ModuleTools)
     driver = ctx.attrs.tools[RunInfo]
     database = target[CxxCompilationDbInfo]
     module = target.get(ModuleCompilationInfo)
@@ -43,7 +42,7 @@ def _check(ctx):
         files.update({src: True for src in module.headers if src.is_source})
     units = []
     if ctx.attrs.kind == "fmt":
-        formatter = cmd_args(tools.root, format = "{}/bin/clang-format")
+        formatter = cmd_args(tools.root, format = "{}/bin/clang-format") if tools else "clang-format"
         # Source identity stays stable when a glob inserts another file earlier in the list.
         for src in files:
             key = sha256(str(src))
